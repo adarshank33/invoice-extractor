@@ -3,7 +3,9 @@ import json
 import os
 from datetime import date
 from decimal import Decimal
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, Field, ValidationError, field_validator
+
+MAX_DOCUMENT_CHARS = 12_000
 
 
 class Item(BaseModel):
@@ -15,9 +17,17 @@ class Invoice(BaseModel):
     vendor: str
     invoice_number: str
     invoice_date: date
-    items: list[Item]
+    items: list[Item] = Field(min_length=1)
     tax: Decimal = Decimal("0")
     total: Decimal
+
+    @field_validator("vendor", "invoice_number")
+    @classmethod
+    def values_must_not_be_blank(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("must not be blank")
+        return value
 
 
 def llm_call(text: str, feedback: str) -> str:
@@ -35,6 +45,8 @@ def find_issues(inv: Invoice, text: str) -> list[str]:
     issues = []
     if abs(sum(i.amount for i in inv.items) + inv.tax - inv.total) > Decimal("0.01"):
         issues.append("items + tax do not equal total")
+    if inv.vendor.casefold() not in text.casefold():
+        issues.append("vendor not found in document")
     if inv.invoice_number not in text:
         issues.append("invoice number not found in document")
     if inv.total <= 0:
@@ -48,6 +60,8 @@ def process(text: str, call=llm_call):
     """Returns (status, data, issues). One retry if the output breaks the schema."""
     if not text.strip():
         return "NEEDS_REVIEW", None, ["no readable text (scanned file?)"]
+    if len(text) > MAX_DOCUMENT_CHARS:
+        return "NEEDS_REVIEW", None, [f"document exceeds {MAX_DOCUMENT_CHARS} characters"]
     feedback = ""
     for _ in range(2):
         try:

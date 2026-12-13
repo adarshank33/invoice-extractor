@@ -10,6 +10,7 @@ from pypdf import PdfReader
 from pypdf.errors import PdfReadError
 import psycopg
 from db import SCHEMA, query
+from invoice_upload import queue_pending_invoice
 from security import valid_api_key
 
 app = FastAPI(title="Invoice Extractor")
@@ -62,12 +63,10 @@ def upload(file: UploadFile):
     digest = hashlib.sha256(content).hexdigest()
     query("INSERT INTO invoices (content_hash, raw_text) VALUES (%s, %s) ON CONFLICT DO NOTHING",
           (digest, text.replace("\x00", "")))
-    row = query("SELECT id, status FROM invoices WHERE content_hash=%s", (digest,))[0]
-    if row["status"] == "PENDING":
-        try:
-            producer.send("invoices", row["id"]).get(timeout=10)
-        except (KafkaError, TimeoutError) as error:
-            raise HTTPException(503, "Processing queue unavailable; retry the same upload") from error
+    try:
+        row = queue_pending_invoice(digest, query, producer)
+    except (KafkaError, TimeoutError) as error:
+        raise HTTPException(503, "Processing queue unavailable; retry the same upload") from error
     return row
 
 
