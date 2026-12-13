@@ -1,0 +1,6 @@
+Acme Stationers
+Invoice INV-7
+Date 2026-01-10
+Paper 100.00
+Tax 18.00
+Total 118.00

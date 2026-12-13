@@ -1,0 +1,10 @@
+fastapi
+uvicorn
+python-multipart
+pypdf
+openai
+pydantic
+psycopg[binary]
+kafka-python
+python-dotenv
+pytest
