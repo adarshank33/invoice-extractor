@@ -10,6 +10,6 @@ SCHEMA = """CREATE TABLE IF NOT EXISTS invoices (
 
 
 def query(sql: str, params=()):
-    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as conn:
+    with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row, connect_timeout=5) as conn:
         cursor = conn.execute(sql, params)
         return cursor.fetchall() if cursor.description else []

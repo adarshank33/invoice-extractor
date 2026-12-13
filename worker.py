@@ -27,6 +27,12 @@ def handle(invoice_id: int):
 
 
 if __name__ == "__main__":
+    required = ("LLM_API_KEY", "LLM_BASE_URL", "LLM_MODEL")
+    missing = [name for name in required if not os.environ.get(name)]
+    if missing:
+        raise RuntimeError(f"Missing required environment variables: {', '.join(missing)}")
+    if any(os.environ[name].startswith("replace_with_") for name in required):
+        raise RuntimeError("Replace the example LLM settings in .env with your provider values")
     query(SCHEMA)
     consumer = KafkaConsumer("invoices", bootstrap_servers=os.environ["KAFKA_SERVER"], group_id="extractors",
                              enable_auto_commit=False, auto_offset_reset="earliest",
